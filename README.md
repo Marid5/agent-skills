@@ -7,6 +7,7 @@ Skills for coding agents (Claude Code, Codex, Cursor and others), taken from rea
 | Skill | What it does |
 |---|---|
 | [docker-disk-hygiene](skills/docker-disk-hygiene/SKILL.md) | Finds what takes Docker's disk space, cleans it up with your approval (never touching volumes), and sets limits so it doesn't pile up again |
+| [find-your-unknowns](skills/find-your-unknowns/SKILL.md) | Finds what you haven't told your agent before it guesses: a checklist for before, during and after a task (blind spot pass, prototypes, interview, references, plan, implementation notes, quiz) |
 
 ## How to use
 
