@@ -8,7 +8,7 @@ Skills for coding agents (Claude Code, Codex, Cursor and others), taken from rea
 |---|---|
 | [docker-disk-hygiene](skills/docker-disk-hygiene/SKILL.md) | Finds what takes Docker's disk space, cleans it up with your approval (never touching volumes), and sets limits so it doesn't pile up again |
 | [find-your-unknowns](skills/find-your-unknowns/SKILL.md) | Finds what you haven't told your agent before it guesses: a checklist for before, during and after a task (blind spot pass, prototypes, interview, references, plan, implementation notes, quiz) |
-| [security-risk-review](skills/security-risk-review/SKILL.md) | A security review for apps and servers built with a coding agent: checks SSH, open ports, secrets, login, file serving, dependencies and backups read-only, then gives a risk register with severity, evidence and fixes, and changes nothing until you choose |
+| [security-risk-review](skills/security-risk-review/SKILL.md) | A security review for apps and servers built with a coding agent: checks SSH, open ports, secrets, login, file serving, dependencies and backups read-only, then gives a risk register with severity, evidence and fixes, explains the serious risks in plain words, and changes nothing until you choose |
 
 ## How to use
 

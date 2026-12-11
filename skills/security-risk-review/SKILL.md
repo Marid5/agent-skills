@@ -1,6 +1,6 @@
 ---
 name: security-risk-review
-description: Use before the first deploy of an app or bot built with a coding agent, after adding login, file upload, an admin page, a database or a new port, when setting up a new VPS, once a month for a running server, or when asked for a security review, a security audit, "is my server safe", "check my app for holes". Produces a risk register with severity, evidence and a mitigation plan, changes nothing until the user picks the fixes.
+description: Use before the first deploy of an app or bot built with a coding agent, after adding login, file upload, an admin page, a database or a new port, when setting up a new VPS, once a month for a running server, or when asked for a security review, a security audit, "is my server safe", "check my app for holes". Produces a risk register with severity, evidence and a mitigation plan, explains the serious risks in plain words for non-technical users, and changes nothing until the user picks the fixes.
 ---
 
 # Security Risk Review
@@ -147,7 +147,9 @@ Then:
 - **Checked, nothing found:** list each area, so the user sees what the review covered.
 - **Not checked, and why:** no server access, no second test account, tool not installed. A review that does not say what it skipped looks more complete than it is.
 
-Wait for the user to pick which rows to fix.
+Under the table, explain every Critical and High row in plain words, one or two sentences each, for a reader who does not code: what could happen, to whom, and what the fix changes. No commands, no jargon without a short definition. Ask the user at the start whether they want the plain-words version, and give it by default if they wrote the request in plain words.
+
+Wait for the user to pick which rows to fix. If the user is not technical, recommend which rows to fix first and why, in the same plain words.
 
 ## Step 4: Fix, one row at a time
 
