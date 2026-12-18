@@ -4,24 +4,38 @@ Skills for coding agents (Claude Code, Codex, Cursor and others), taken from rea
 
 ## Skills
 
-| Skill | What it does |
-|---|---|
-| [docker-disk-hygiene](skills/docker-disk-hygiene/SKILL.md) | Finds what takes Docker's disk space, cleans it up with your approval (never touching volumes), and sets limits so it doesn't pile up again |
-| [find-your-unknowns](skills/find-your-unknowns/SKILL.md) | Finds what you haven't told your agent before it guesses: a checklist for before, during and after a task (blind spot pass, prototypes, interview, references, plan, implementation notes, quiz) |
-| [security-risk-review](skills/security-risk-review/SKILL.md) | A security review for apps and servers built with a coding agent: checks SSH, open ports, secrets, login, file serving, dependencies and backups read-only, then gives a risk register with severity, evidence and fixes, explains the serious risks in plain words, and changes nothing until you choose |
+| Skill | The problem it solves | The story behind it |
+|---|---|---|
+| [docker-disk-hygiene](skills/docker-disk-hygiene/SKILL.md) | Docker quietly fills the disk with build cache and old images from agent sandboxes. The skill finds what takes the space, cleans it up with your approval (never touching volumes) and sets limits so it doesn't pile up again. | [This time Docker ate 50 GB](https://lnkd.in/p/dAbAQKPu) |
+| [find-your-unknowns](skills/find-your-unknowns/SKILL.md) | An agent guesses wherever your prompt is silent. The skill is a checklist for before, during and after a task (blind spot pass, prototypes, interview, references, plan, implementation notes, quiz) that finds those gaps before they get expensive. | [Finding your unknowns](https://lnkd.in/p/dqkfPbM6) |
+| [security-risk-review](skills/security-risk-review/SKILL.md) | Apps built with a coding agent usually work, and nobody asked what a stranger can see or do. The skill checks SSH, open ports, secrets, login, file serving, dependencies and backups read-only, gives a risk register with severity, evidence and fixes, and changes nothing until you choose. | [Bots knocked on my server 35,000 times](https://lnkd.in/p/dbGC_E4a) |
 
 ## How to use
 
-**Any agent:** give it the link to the skill file and ask it to follow it, for example:
+**Install with one command.** The open-source [skills CLI](https://github.com/vercel-labs/skills) puts the skills into Claude Code, Codex, Cursor and other agents. It needs Node.js 22.20 or later.
 
-> Read https://github.com/Marid5/agent-skills/blob/main/skills/docker-disk-hygiene/SKILL.md and check my Docker disk usage.
+```bash
+npx skills add Marid5/agent-skills                                   # choose skills and agents
+npx skills add Marid5/agent-skills --skill security-risk-review -g   # one skill, for all your projects
+```
 
-**Claude Code:** copy the skill folder into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project). Claude picks it up when the task matches the skill's description.
+**Try a skill without installing.** Give your agent the link to the skill file and ask it to follow it:
+
+> Read https://github.com/Marid5/agent-skills/blob/main/skills/security-risk-review/SKILL.md and review my server.
+
+**Copy by hand.** Put the skill folder into your agent's skills folder:
+
+| Agent | All projects | One project |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| Codex | `~/.agents/skills/` | `.agents/skills/` |
 
 ```bash
 git clone https://github.com/Marid5/agent-skills.git
-cp -r agent-skills/skills/docker-disk-hygiene ~/.claude/skills/
+cp -r agent-skills/skills/security-risk-review ~/.claude/skills/
 ```
+
+The agent uses a skill when your task matches the skill's description. Start a new session after you install one.
 
 ## License
 
