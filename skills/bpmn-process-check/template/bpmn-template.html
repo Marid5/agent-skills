@@ -64,10 +64,13 @@ svg .n.on .shape{stroke:var(--hi);stroke-width:3}
 //   type: start | end | task | xor;  status: live | wip | todo | gap  (required for a task; for a gateway, if the check itself is not in production)
 //   gap: status gap and a card number in the label. Labels: task up to 3 lines of 16 characters, gateway a question up to 2 lines of 10 characters.
 // Edge: [from, to, 'branch label'] — every gateway exit needs a label, up to 12 characters.
-// rowsBy — how many rows each lane has (each lane gets its own height); cols — number of columns.
+//   A step where the user chooses ("Later", "Not now", closing it) is a task and then a gateway: as many exits as the code has.
+// rowsBy — how many rows each lane has (each lane gets its own height); cols — number of columns (up to 9: wider makes the text smaller than 9 px on screen).
+// dims — the dimensions of the outcome: what the process changes and what the next process reads. Every end event names the value
+//   of each one ("Channel: bot, icon: no"), even if this lane never asked about it. One dimension — dims:[].
 const D={
- d1:{title:'1. Sign-up: how a new user starts getting reminders',note:'Lanes are by way of entry.',caption:'What works differently in production than on the diagram, and the card numbers.',
-  lanes:['Website','Chat bot'],rowsBy:[3,1],cols:7,
+ d1:{title:'1. Sign-up: how a new user starts getting reminders',note:'Lanes are by way of entry. The outcome is two independent states: the channel and the icon.',caption:'What works differently in production than on the diagram, and the card numbers.',
+  lanes:['Website','Chat bot'],rowsBy:[3,2],cols:7,dims:['Channel','Icon'],
   n:[
    ['s0','start',0,0,0,'Opened the site'],
    ['t1','task',0,1,0,'Creates an\naccount','live'],
@@ -76,24 +79,27 @@ const D={
    ['g2','xor',0,4,0,'Allowed?'],
    ['t3','task',0,5,1,'Honest fallback:\n"email only"','wip'],
    ['x1','task',0,3,2,'No reminder to\nconfirm · C-12','gap'],
-   ['e1','end',0,6,0,'Reachable:\npush'],
-   ['e2','end',0,6,1,'Reachable:\nemail'],
-   ['e3','end',0,6,2,'Not reachable'],
+   ['e1','end',0,6,0,'Channel: push,\nicon: no'],
+   ['e2','end',0,6,1,'Channel: email,\nicon: no'],
+   ['e3','end',0,6,2,'Channel: none,\nicon: no'],
    ['b0','start',1,0,0,'Pressed "Start"\nin the bot'],
    ['b1','task',1,1,0,'Bot can write\nright away','live'],
    ['b2','task',1,3,0,'Offer a home\nscreen icon','todo'],
-   ['bE','end',1,6,0,'Reachable:\nbot'],
+   ['g3','xor',1,4,0,'Added?'],
+   ['bE','end',1,6,0,'Channel: bot,\nicon: yes'],
+   ['bF','end',1,6,1,'Channel: bot,\nicon: no'],
   ],
   e:[['s0','t1'],['t1','g1'],['g1','t2','yes'],['g1','x1','no'],['x1','e3'],['t2','g2'],['g2','e1','yes'],['g2','t3','no'],['t3','e2'],
-     ['b0','b1'],['b1','b2'],['b2','bE']]},
+     ['b0','b1'],['b1','b2'],['b2','g3'],['g3','bE','yes'],['g3','bF','later']]},
 };
 // Scenario: d — diagram, p — path of node ids from the start to the end event, end — the end event label word for word,
 // c — backlog card (required if the path goes through a gap).
 const SC=[
- {d:'d1',id:'A1',t:'Site: allowed',do:'confirmed the email, allowed notifications',end:'Reachable: push',p:['s0','t1','g1','t2','g2','e1']},
- {d:'d1',id:'A2',t:'Site: declined',do:'confirmed the email, declined notifications',end:'Reachable: email',p:['s0','t1','g1','t2','g2','t3','e2']},
- {d:'d1',id:'A3',t:'Site: left unconfirmed',do:'closed the tab before confirming the email',end:'Not reachable',c:'C-12',p:['s0','t1','g1','x1','e3']},
- {d:'d1',id:'B1',t:'Bot: from an ad',do:'pressed "Start" in the bot, gets reminders as bot messages',end:'Reachable: bot',p:['b0','b1','b2','bE']},
+ {d:'d1',id:'A1',t:'Site: allowed',do:'confirmed the email, allowed notifications',end:'Channel: push, icon: no',p:['s0','t1','g1','t2','g2','e1']},
+ {d:'d1',id:'A2',t:'Site: declined',do:'confirmed the email, declined notifications',end:'Channel: email, icon: no',p:['s0','t1','g1','t2','g2','t3','e2']},
+ {d:'d1',id:'A3',t:'Site: left unconfirmed',do:'closed the tab before confirming the email',end:'Channel: none, icon: no',c:'C-12',p:['s0','t1','g1','x1','e3']},
+ {d:'d1',id:'B1',t:'Bot: added the icon',do:'pressed "Start" in the bot, added the home screen icon',end:'Channel: bot, icon: yes',p:['b0','b1','b2','g3','bE']},
+ {d:'d1',id:'B2',t:'Bot: no icon',do:'the same, but pressed "Later" on the icon step',end:'Channel: bot, icon: no',p:['b0','b1','b2','g3','bF']},
 ];
 // ---------- below is the drawing; do not change it unless you must ----------
 const COLW=150, ROWH=88, LW=30, PADX=70, LANEPAD=50;

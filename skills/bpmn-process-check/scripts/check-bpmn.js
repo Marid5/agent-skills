@@ -6,15 +6,36 @@
  * Exit:    0 — no errors; 1 — errors found; 2 — the page does not follow the contract or did not open.
  *
  * Page contract (as in template/bpmn-template.html):
- *   const D={<diagram>:{lanes:[…],n:[[id,type,lane,col,row,label,status?],…],e:[[from,to,label?],…]}};
+ *   const D={<diagram>:{lanes:[…],dims?:[…],n:[[id,type,lane,col,row,label,status?],…],e:[[from,to,label?],…]}};
  *   const SC=[{d:<diagram>,id,t,do,end,p:[node ids from the start to the end event],c?:<card>}];
  *   type: start | end | task | xor;  status: live | wip (or k) | todo | gap.
+ *   dims — the dimensions of the outcome, for example ['Icon','Channel']: the label of every end event must
+ *     contain "<dimension>:" for each one. dims:[] — the outcome has one dimension, nothing to check.
+ *     No field — a no-dims warning, the page still passes.
  *   In the DOM: g.n[data-id], g.e[data-f][data-t], scenario buttons button[data-id], table rows #rows tr[data-id].
  *
  * The script does not change the page: it reads the file and opens a copy of it in memory.
- * --allow accepts a known deviation (printed as "accepted"); it does not hide it. */
+ * --allow accepts a known deviation (printed as "accepted"); it does not hide it.
+ *
+ * Playwright is looked up in this order: the node package `playwright` → the path in PLAYWRIGHT_PACKAGE → the
+ * package inside python-playwright (<site-packages>/playwright/driver/package). If Chromium does not start the
+ * usual way (a sandbox), the script retries with --single-process. Each page gets its own browser: in
+ * --single-process mode a second page in the same browser crashes. */
 const fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
+function loadPlaywright() {
+  try { return require('playwright'); } catch (e) { /* keep looking */ }
+  const tries = [];
+  if (process.env.PLAYWRIGHT_PACKAGE) tries.push(process.env.PLAYWRIGHT_PACKAGE);
+  try {
+    const dir = require('child_process').execFileSync('python3', ['-c', 'import playwright,os;print(os.path.dirname(playwright.__file__))'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (dir) tries.push(path.join(dir, 'driver', 'package'));
+  } catch (e) { /* no python-playwright */ }
+  for (const t of tries) { try { return require(t); } catch (e) { /* next one */ } }
+  console.error('Playwright not found. Install the node package `playwright`, or the python package (pip install playwright), or set the package path in PLAYWRIGHT_PACKAGE.');
+  process.exit(2);
+}
+const { chromium } = loadPlaywright();
+const SAFE_ARGS = ['--single-process', '--no-zygote', '--disable-gpu'];
 
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
@@ -30,7 +51,7 @@ const add = (lvl, code, id, msg) => found.push({ lvl, code, id, msg });
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 function checkModel(D, SC) {
-  const stat = { diagrams: 0, nodes: 0, edges: 0, scenarios: SC.length, ends: 0 };
+  const stat = { diagrams: 0, nodes: 0, edges: 0, scenarios: SC.length, ends: 0 }, noDims = [];
   for (const [key, m] of Object.entries(D)) {
     stat.diagrams++; stat.nodes += m.n.length; stat.edges += m.e.length;
     const N = new Map(), out = new Map(), inc = new Map();
@@ -66,6 +87,25 @@ function checkModel(D, SC) {
         if (!/\?\s*$/.test(flat(n.label))) add('W', 'xor-not-question', n.id, `${name} — gateway condition is not a question`);
       }
     }
+    // the same step drawn in two ways: one copy of the task leads to a gateway, another does not
+    const twins = new Map();
+    for (const n of N.values()) if (n.type === 'task' && out.get(n.id).length === 1) { const k = flat(n.label).toLowerCase(); twins.set(k, [...(twins.get(k) || []), n]); }
+    for (const group of twins.values()) {
+      const next = (n) => N.get(out.get(n.id)[0]), withGate = group.find((n) => next(n).type === 'xor');
+      if (group.length < 2 || !withGate) continue;
+      for (const n of group) {
+        const nx = next(n); if (nx.type === 'xor') continue;
+        const toEnd = nx.type === 'end';
+        add(toEnd ? 'E' : 'W', 'twin-no-gateway', n.id, `${key}: step "${flat(n.label)}" is drawn in two ways: node ${withGate.id} leads to the gateway "${flat(next(withGate).label)}", but here it goes straight to the ${toEnd ? 'end event' : 'task'} "${flat(nx.label)}"${toEnd ? ' — an outcome of the step is lost' : '. Check the outcomes of the step in the code; if the gateway does not ask about the outcome of this step, accept it with --allow'}`);
+      }
+    }
+    // the outcome is declared as a set of dimensions: every end event names each of them
+    if (m.dims === undefined) noDims.push(key);
+    else if (!Array.isArray(m.dims)) add('E', 'dims', key, `${key}: dims is not a list`);
+    else for (const n of ends) {
+      const miss = m.dims.filter((d) => !flat(n.label).toLowerCase().includes(flat(d).toLowerCase() + ':'));
+      if (miss.length) add('E', 'end-dims', n.id, `${key}: end event "${flat(n.label)}" does not name: ${miss.map((d) => `"${d}:"`).join(', ')} (the outcome is ${m.dims.join(' + ')})`);
+    }
     // reachability from the start events and to the end events
     const walk = (from, adj) => { const seen = new Set(from), q = [...from]; while (q.length) for (const x of adj.get(q.pop()) || []) if (!seen.has(x)) { seen.add(x); q.push(x); } return seen; };
     const fromStart = walk(starts.map((n) => n.id), out), toEnd = walk(ends.map((n) => n.id), inc);
@@ -88,19 +128,29 @@ function checkModel(D, SC) {
     for (const n of N.values()) if (!usedN.has(n.id)) add('E', 'uncovered-node', n.id, `${key}: "${flat(n.label)}" is not in any scenario`);
     for (const e of m.e) if (!usedE.has(e[0] + '>' + e[1])) add('W', 'uncovered-edge', e[0] + '>' + e[1], `${key}: branch ${e[0]} → ${e[1]}${e[2] ? ' ("' + e[2] + '")' : ''} is not in any scenario`);
   }
+  if (noDims.length) add('W', 'no-dims', '-', `no outcome dimensions (dims) declared for: ${noDims.join(', ')} — cannot check that end event labels are complete. If the outcome has one dimension, use dims:[]`);
   for (const s of SC) if (!D[s.d]) add('E', 'sc-diagram', s.id, `scenario ${s.id}: no diagram "${s.d}"`);
   if (new Set(SC.map((s) => s.id)).size < SC.length) add('E', 'sc-dup', '-', 'scenario ids are repeated');
   return stat;
 }
 
 // Geometry in the browser: text on text, text outside its task box, a node on another branch's line.
-function geometry() {
+function geometry({ endIds, minTextPx }) {
   const res = [];
   const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
   const hit = (a, b, pad) => a.l < b.r - pad && b.l < a.r - pad && a.t < b.b - pad && b.t < a.b - pad;
   for (const svg of document.querySelectorAll('svg')) {
     if (!svg.querySelector('g.n')) continue;
     const k = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;   // px per diagram unit
+    // end events are visible without sideways scrolling: neither the window nor the nearest scroll block cuts them off
+    let clipL = 0, clipR = document.documentElement.clientWidth;
+    for (let a = svg.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') { const r = a.getBoundingClientRect(); clipL = Math.max(clipL, r.left); clipR = Math.min(clipR, r.right); break; }
+    const hidden = (endIds[svg.id] || []).filter((id) => { const s = svg.querySelector(`g.n[data-id="${CSS.escape(id)}"] .shape`); if (!s) return false; const b = box(s); return b.r > clipR + 1 || b.l < clipL - 1; });
+    if (hidden.length) res.push(['E', 'end-offscreen', svg.id, `${svg.id}: at a window width of ${window.innerWidth} px, ${hidden.length} of ${(endIds[svg.id] || []).length} end events are off screen (${hidden.join(', ')}) — the outcome is not visible without sideways scrolling`]);
+    // node labels are readable: a diagram squeezed to the window width does not push the text below the limit
+    const sizes = [...svg.querySelectorAll('g.n')].map((g) => g.querySelector('text')).filter(Boolean).map((t) => parseFloat(getComputedStyle(t).fontSize) * k).filter((x) => x > 0);
+    const small = sizes.length ? Math.min(...sizes) : minTextPx;
+    if (small < minTextPx) res.push(['W', 'text-small', svg.id, `${svg.id}: at a window width of ${window.innerWidth} px node labels are ${small.toFixed(1)} px, below ${minTextPx} px: the diagram is squeezed ${(1 / k).toFixed(1)} times. Use fewer columns or move the shared tail to its own diagram`]);
     const texts = [...svg.querySelectorAll('g.n text, g.e text')].map((t) => ({ t, b: box(t), own: t.closest('g.n,g.e') }));
     for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
       const A = texts[i], B = texts[j];
@@ -149,9 +199,23 @@ function geometry() {
   try { html = fs.readFileSync(file, 'utf8'); } catch (e) { console.error('Cannot read the file: ' + e.message); process.exit(2); }
   if (!/\bconst D\s*=/.test(html) || !/\bconst SC\s*=/.test(html)) { console.error('The page does not follow the contract: it needs `const D=` and `const SC=` (see the header of this script)'); process.exit(2); }
   const probe = html.replace(/\bconst D\s*=/, 'const D=window.__D=').replace(/\bconst SC\s*=/, 'const SC=window.__SC=');
-  const b = await chromium.launch();
-  const jsErrors = [];
-  const open = async (o) => { const p = await b.newPage(o); p.on('pageerror', (e) => jsErrors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') jsErrors.push(m.text()); }); await p.setContent(probe, { waitUntil: 'load' }); return p; };
+  const jsErrors = [], browsers = [];
+  let safe = false;   // true — the usual launch failed, use SAFE_ARGS
+  const b = { close: async () => { for (const x of browsers) await x.close().catch(() => {}); } };
+  const open = async (o) => {
+    let last;
+    for (const args of safe ? [SAFE_ARGS] : [null, SAFE_ARGS]) {
+      const errs = [];
+      try {
+        const br = await chromium.launch(args ? { args } : {}); browsers.push(br);
+        const p = await br.newPage(o); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+        await p.setContent(probe, { waitUntil: 'load' });
+        jsErrors.push(...errs); p.on('pageerror', (e) => jsErrors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') jsErrors.push(m.text()); });
+        return p;
+      } catch (e) { last = e; safe = true; }
+    }
+    console.error('Chromium could not open the page: ' + String(last && last.message || last).split('\n')[0]); await b.close(); process.exit(2);
+  };
 
   const p = await open({ viewport: { width: 1300, height: 900 } });
   const model = await p.evaluate(() => (window.__D && window.__SC ? { D: window.__D, SC: window.__SC.map((s) => ({ ...s })) } : null));
@@ -181,7 +245,8 @@ function geometry() {
     if (!r.row) add('E', 'ui-row', s.id, `scenario ${s.id}: no row in the scenario table`);
     else if (s._st && !r.st.split(/\s+/).some((c) => RANK[c] === RANK[s._st])) add('E', 'ui-readiness', s.id, `scenario ${s.id}: readiness in the table is "${r.st}", the furthest status on the path is "${s._st}"`);
   }
-  for (const [lvl, code, id, msg] of await p.evaluate(geometry)) add(lvl, code, id, msg);
+  const endIds = Object.fromEntries(Object.entries(model.D).map(([k, m]) => [k, m.n.filter((n) => n[1] === 'end').map((n) => n[0])]));
+  for (const [lvl, code, id, msg] of await p.evaluate(geometry, { endIds, minTextPx: 9 })) add(lvl, code, id, msg);
   const shots = [];
   if (outDir) {
     fs.mkdirSync(outDir, { recursive: true });
