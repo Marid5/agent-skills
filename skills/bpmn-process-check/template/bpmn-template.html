@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROCESS: BPMN</title>
+<!-- Template of the bpmn-process-check skill (SKILL.md). Change: <title>, meta bpmn:verified, the header, D and SC.
+     Leave the geometry and the highlight alone unless you must. Check: node ../scripts/check-bpmn.js <file> --out <folder> --prod <version>. -->
+<!-- production version · date of the check · code commit the statuses were checked against -->
+<meta name="bpmn:verified" content="0.0.0 · 2026-01-01 · abc1234">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151a);--ink:light-dark(#18222b,#e6ecf1);--ink2:light-dark(#4f5d69,#a4b2be);--line:light-dark(#c8d1d9,#34414c);--lane:light-dark(#f3f5f7,#161d24);--lane2:light-dark(#fff,#10151a);--head:light-dark(#e8edf2,#1d2730);--acc:light-dark(#24508f,#6fa8e6);--hi:light-dark(#d9480f,#ff8a3d);--good:light-dark(#177a4c,#46be87);--card:light-dark(#fff,#18212a);--bad:light-dark(#b0124f,#ff6fa8)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}.band:nth-of-type(even){background:var(--lane)}.in{max-width:1240px;margin:auto}
+h1{font-size:clamp(28px,4.4vw,40px);line-height:1.1;margin:0 0 12px}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}.small{font-size:14px;color:var(--ink2)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+figure{margin:14px 0 0}figcaption{font-size:14px;color:var(--ink2);margin-top:8px;max-width:90ch}
+svg.bp{display:block;width:100%;min-width:1100px;height:auto;color:var(--ink)}
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.picker button{font:600 14px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.picker button[aria-pressed=true]{background:var(--hi);border-color:var(--hi);color:#fff}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin:10px 0 0}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{display:inline-block;width:26px;height:14px;border-radius:4px;border:2px solid var(--ink)}
+.sw.wip{border-color:var(--acc)}.sw.todo{border-style:dashed;border-color:var(--ink2)}.sw.gap{border-style:dashed;border-color:var(--bad)}.sw.hi{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 18%,transparent)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--ink2);font-weight:600}
+tr.sel td{background:color-mix(in srgb,var(--hi) 12%,transparent)}
+td button{font:inherit;color:var(--acc);background:none;border:0;padding:0;cursor:pointer;text-align:start;font-weight:600;min-height:32px}
+.end{font-weight:600}.st{white-space:nowrap;font-size:13px}
+.st.live{color:var(--good)}.st.wip{color:var(--acc)}.st.todo{color:var(--ink2)}.st.gap{color:var(--bad)}
+.cur{font-size:14px;margin:10px 0 0;min-height:22px}.cur b{color:var(--hi)}
+svg .n{opacity:1;transition:opacity .2s}svg.dim .n{opacity:.28}svg.dim .n.on{opacity:1}
+svg .e{opacity:1}svg.dim .e{opacity:.2}svg.dim .e.on{opacity:1}
+svg .e.on path{stroke:var(--hi);stroke-width:3}
+svg .n.on .shape{stroke:var(--hi);stroke-width:3}
+@media(prefers-reduced-motion:reduce){svg .n{transition:none}}
+@media(max-width:600px){table{font-size:13px}thead{display:none}tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}td{border:0;padding:3px 0}td::before{content:attr(data-l) ": ";color:var(--ink2);font-size:12px}}
+</style></head><body>
+
+<section class="band"><div class="in">
+<!-- The heading is a conclusion, not a name: what the diagram proves -->
+<h1>PROCESS: every scenario ends in a known event</h1>
+<p>What the process is, whose goal it serves, what counts as a good outcome. Notation: BPMN 2.0. A thin circle is a start event, a thick circle is an end event, a diamond with "×" picks one branch out of several.</p>
+<p class="small">Checked against production 0.0.0 (2026-01-01, commit abc1234, flags: …). A scenario's readiness is the furthest status on its path. Source: … Backlog: … Pick a scenario to highlight its path.</p>
+<div class="legend"><span><i class="sw"></i>live in production</span><span><i class="sw wip"></i>in progress</span><span><i class="sw todo"></i>backlog</span><span><i class="sw gap"></i>gap in production → card</span><span><i class="sw hi"></i>scenario path</span></div>
+</div></section>
+
+<div id="diagrams"></div>
+
+<section class="band"><div class="in">
+<h2>All scenarios and their end events</h2>
+<p>Click a name to highlight its path on its diagram.</p>
+<table><thead><tr><th>Scenario</th><th>What the user does</th><th>End event</th><th>Ready</th></tr></thead><tbody id="rows"></tbody></table>
+</div></section>
+
+<script>
+{
+// ---------- model: change it here ----------
+// Node: [id, type, lane, column, row inside the lane, 'label\nin two lines', status]
+//   type: start | end | task | xor;  status: live | wip | todo | gap  (required for a task; for a gateway, if the check itself is not in production)
+//   gap: status gap and a card number in the label. Labels: task up to 3 lines of 16 characters, gateway a question up to 2 lines of 10 characters.
+// Edge: [from, to, 'branch label'] — every gateway exit needs a label, up to 12 characters.
+// rowsBy — how many rows each lane has (each lane gets its own height); cols — number of columns.
+const D={
+ d1:{title:'1. Sign-up: how a new user starts getting reminders',note:'Lanes are by way of entry.',caption:'What works differently in production than on the diagram, and the card numbers.',
+  lanes:['Website','Chat bot'],rowsBy:[3,1],cols:7,
+  n:[
+   ['s0','start',0,0,0,'Opened the site'],
+   ['t1','task',0,1,0,'Creates an\naccount','live'],
+   ['g1','xor',0,2,0,'Email\nconfirmed?'],
+   ['t2','task',0,3,0,'Asks to turn on\nreminders','live'],
+   ['g2','xor',0,4,0,'Allowed?'],
+   ['t3','task',0,5,1,'Honest fallback:\n"email only"','wip'],
+   ['x1','task',0,3,2,'No reminder to\nconfirm · C-12','gap'],
+   ['e1','end',0,6,0,'Reachable:\npush'],
+   ['e2','end',0,6,1,'Reachable:\nemail'],
+   ['e3','end',0,6,2,'Not reachable'],
+   ['b0','start',1,0,0,'Pressed "Start"\nin the bot'],
+   ['b1','task',1,1,0,'Bot can write\nright away','live'],
+   ['b2','task',1,3,0,'Offer a home\nscreen icon','todo'],
+   ['bE','end',1,6,0,'Reachable:\nbot'],
+  ],
+  e:[['s0','t1'],['t1','g1'],['g1','t2','yes'],['g1','x1','no'],['x1','e3'],['t2','g2'],['g2','e1','yes'],['g2','t3','no'],['t3','e2'],
+     ['b0','b1'],['b1','b2'],['b2','bE']]},
+};
+// Scenario: d — diagram, p — path of node ids from the start to the end event, end — the end event label word for word,
+// c — backlog card (required if the path goes through a gap).
+const SC=[
+ {d:'d1',id:'A1',t:'Site: allowed',do:'confirmed the email, allowed notifications',end:'Reachable: push',p:['s0','t1','g1','t2','g2','e1']},
+ {d:'d1',id:'A2',t:'Site: declined',do:'confirmed the email, declined notifications',end:'Reachable: email',p:['s0','t1','g1','t2','g2','t3','e2']},
+ {d:'d1',id:'A3',t:'Site: left unconfirmed',do:'closed the tab before confirming the email',end:'Not reachable',c:'C-12',p:['s0','t1','g1','x1','e3']},
+ {d:'d1',id:'B1',t:'Bot: from an ad',do:'pressed "Start" in the bot, gets reminders as bot messages',end:'Reachable: bot',p:['b0','b1','b2','bE']},
+];
+// ---------- below is the drawing; do not change it unless you must ----------
+const COLW=150, ROWH=88, LW=30, PADX=70, LANEPAD=50;
+const ST={live:'live',wip:'in progress',todo:'backlog',gap:'gap'}, RANK={live:0,wip:1,todo:2,gap:3};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colOf=st=>st==='wip'?'var(--acc)':st==='todo'?'var(--ink2)':st==='gap'?'var(--bad)':'currentColor';
+const dash=st=>st==='todo'?'stroke-dasharray="5 4"':st==='gap'?'stroke-dasharray="7 3"':'';
+function layout(m){
+ const rowsBy=m.rowsBy||m.lanes.map(()=>1), laneHs=rowsBy.map(r=>LANEPAD*2+(r-1)*ROWH), laneY=laneHs.map((h,i)=>laneHs.slice(0,i).reduce((a,b)=>a+b,0)), W=LW+PADX*2+(m.cols-1)*COLW, H=laneHs.reduce((a,b)=>a+b,0);
+ const pos={};
+ for(const [id,type,lane,col,row,label,st] of m.n) pos[id]={id,type,lane,col,row,label,st,x:LW+PADX+col*COLW,y:laneY[lane]+LANEPAD+row*ROWH};
+ return {laneHs,laneY,W,H,pos};
+}
+const half=n=>n.type==='task'?{w:58,h:30}:n.type==='xor'?{w:20,h:20}:{w:15,h:15};
+function route(a,b){
+ const ha=half(a),hb=half(b);
+ if(a.y===b.y) return [[a.x+ha.w,a.y],[b.x-hb.w,b.y]];
+ const down=b.y>a.y;
+ if(a.type==='xor'){
+  if(down) return [[a.x,a.y+ha.h],[a.x,b.y],[b.x-hb.w,b.y]];
+  const cy=b.y+ROWH/2; // upward: enter the node from below, along the corridor between rows
+  return [[a.x,a.y-ha.h],[a.x,cy],[b.x,cy],[b.x,b.y+hb.h]];
+ }
+ const mx=b.x-hb.w-14;
+ if(!down){const cy=b.y+ROWH/2;return [[a.x+ha.w,a.y],[mx+2,a.y],[mx+2,cy],[b.x,cy],[b.x,b.y+hb.h]];}
+ return [[a.x+ha.w,a.y],[mx,a.y],[mx,b.y],[b.x-hb.w,b.y]];
+}
+function text(x,y,label,size=11,anchor='middle',base='mid'){
+ const ls=label.split('\n'),lh=size+2,y0=base==='bottom'?y-(ls.length-1)*lh:y-(ls.length-1)*lh/2+size*0.36;
+ return `<text x="${x}" y="${y0}" text-anchor="${anchor}" font-size="${size}" fill="currentColor">${ls.map((l,i)=>`<tspan x="${x}" dy="${i?lh:0}">${esc(l)}</tspan>`).join('')}</text>`;
+}
+function draw(key){
+ const m=D[key],L=layout(m),P=L.pos;
+ let s=`<defs><marker id="ar-${key}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
+ m.lanes.forEach((ln,i)=>{const y=L.laneY[i],lh=L.laneHs[i];
+  s+=`<rect x="0.5" y="${y+0.5}" width="${L.W-1}" height="${lh-1}" fill="${i%2?'var(--lane)':'var(--lane2)'}" stroke="var(--line)"/>`;
+  s+=`<rect class="lanehead" x="0.5" y="${y+0.5}" width="${LW}" height="${lh-1}" fill="var(--head)" stroke="var(--line)"/>`;
+  s+=`<text x="${LW/2+4}" y="${y+lh/2}" font-size="12" font-weight="600" fill="currentColor" text-anchor="middle" transform="rotate(-90 ${LW/2+4} ${y+lh/2})">${esc(ln)}</text>`;
+ });
+ m.e.forEach(([f,t,lab])=>{const a=P[f],b=P[t],pts=route(a,b);
+  const d='M'+pts.map(p=>p.join(' ')).join(' L');
+  let lx=pts[0][0]+8,ly=pts[0][1]-6;
+  if(a.type==='xor'&&pts[1]&&pts[1][0]===pts[0][0]){lx=pts[0][0]+6;ly=pts[0][1]+(pts[1][1]>pts[0][1]?14:-6);}
+  s+=`<g class="e" data-f="${f}" data-t="${t}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar-${key})"/>${lab?`<text x="${lx}" y="${ly}" font-size="11" fill="var(--ink2)">${esc(lab)}</text>`:''}</g>`;
+ });
+ for(const n of Object.values(P)){
+  const col=colOf(n.st);let g='';
+  if(n.type==='start') g=`<circle class="shape" cx="${n.x}" cy="${n.y}" r="15" fill="var(--card)" stroke="currentColor" stroke-width="1.5"/>`+text(n.x,n.y+30,n.label,10.5);
+  else if(n.type==='end') g=`<circle class="shape" cx="${n.x}" cy="${n.y}" r="15" fill="var(--card)" stroke="currentColor" stroke-width="4"/>`+text(n.x,n.y+30,n.label,10.5);
+  // gateway label: above the left slope of the diamond, higher than the incoming line, so the neighbouring task does not cover it
+  else if(n.type==='xor') g=`<path class="shape" d="M${n.x} ${n.y-20}L${n.x+20} ${n.y}L${n.x} ${n.y+20}L${n.x-20} ${n.y}Z" fill="var(--card)" stroke="${col}" stroke-width="1.5" ${dash(n.st)}/><path d="M${n.x-7} ${n.y-7}L${n.x+7} ${n.y+7}M${n.x+7} ${n.y-7}L${n.x-7} ${n.y+7}" stroke="currentColor" stroke-width="2.2"/>`+text(n.x-9,n.y-25,n.label,10.5,'end','bottom');
+  else g=`<rect class="shape" x="${n.x-58}" y="${n.y-30}" width="116" height="60" rx="8" fill="var(--card)" stroke="${col}" stroke-width="${n.st==='gap'?2.2:1.6}" ${dash(n.st)}/>`+text(n.x,n.y-4,n.label)+`<text x="${n.x+54}" y="${n.y+26}" font-size="9" text-anchor="end" fill="${col}">${esc(ST[n.st]||'')}</text>`;
+  s+=`<g class="n" data-id="${n.id}" data-type="${n.type}" data-st="${n.st||''}">${g}</g>`;
+ }
+ const svg=document.getElementById(key);
+ svg.setAttribute('viewBox',`0 0 ${L.W} ${L.H+1}`);
+ svg.innerHTML=s;
+}
+document.getElementById('diagrams').innerHTML=Object.entries(D).map(([k,m])=>`<section class="band"><div class="in"><h2>${esc(m.title)}</h2><p>${esc(m.note||'')}</p><div class="picker" data-d="${k}"></div><p class="cur" id="cur-${k}" aria-live="polite"></p><figure><div class="scroll"><svg class="bp" id="${k}" role="img" aria-label="BPMN: ${esc(m.title)}"></svg></div><figcaption>${esc(m.caption||'')}</figcaption></figure></div></section>`).join('');
+let sel=null;
+function pick(id){
+ sel=sel===id?null:id;
+ for(const k of Object.keys(D)){const svg=document.getElementById(k);svg.classList.remove('dim');svg.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));document.getElementById('cur-'+k).textContent='';}
+ document.querySelectorAll('.picker button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===sel)));
+ document.querySelectorAll('#rows tr').forEach(r=>r.classList.toggle('sel',r.dataset.id===sel));
+ if(!sel) return;
+ const sc=SC.find(x=>x.id===sel),svg=document.getElementById(sc.d);svg.classList.add('dim');
+ sc.p.forEach((id,i)=>{svg.querySelector(`.n[data-id="${id}"]`)?.classList.add('on');const nx=sc.p[i+1];if(nx)svg.querySelector(`.e[data-f="${id}"][data-t="${nx}"]`)?.classList.add('on');});
+ const cur=document.getElementById('cur-'+sc.d);const b=document.createElement('b');b.textContent=sc.end;cur.append(`${sc.t} → end event: `,b);
+}
+for(const k of Object.keys(D)){
+ draw(k);
+ document.querySelector(`.picker[data-d="${k}"]`).innerHTML=SC.filter(s=>s.d===k).map(s=>`<button type="button" data-id="${esc(s.id)}" aria-pressed="false">${esc(s.id)} · ${esc(s.t)}</button>`).join('');
+}
+// scenario readiness — the furthest status on the path (live < wip < todo < gap); gateways with a status count too
+const inv=Object.keys(RANK);
+for(const s of SC){const m=D[s.d];s.st=inv[Math.max(...s.p.map(id=>RANK[(m.n.find(x=>x[0]===id)||[])[6]]||0))];}
+const ready=s=>s.st==='gap'?'gap in production → '+(s.c||'no card'):ST[s.st];
+const TH=['Scenario','What the user does','End event','Ready'];
+document.getElementById('rows').innerHTML=SC.map(s=>`<tr data-id="${esc(s.id)}"><td data-l="${TH[0]}"><button type="button" data-id="${esc(s.id)}">${esc(s.id)} · ${esc(s.t)}</button></td><td data-l="${TH[1]}">${esc(s.do)}</td><td data-l="${TH[2]}" class="end">${esc(s.end)}</td><td data-l="${TH[3]}"><span class="st ${s.st}">${esc(ready(s))}</span></td></tr>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){pick(b.dataset.id);if(sel&&b.closest('#rows'))document.getElementById(SC.find(x=>x.id===b.dataset.id).d).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}});
+}
+</script>
+</body></html>

@@ -1,0 +1,241 @@
+---
+name: bpmn-process-check
+description: Use when asked to draw a flowchart or a BPMN diagram of a process or product flow, to check every scenario and its end event, to find gaps or dead ends in a flow, to check a process diagram against production code, or to find production gaps the backlog does not cover; also after a release or a feature flag change that touches a process that already has a diagram. Builds the process in BPMN 2.0 as one HTML page, checks the status of every step against production code, records each gap in the backlog and on the board, and runs a script that catches dead ends, one-exit gateways and overlapping labels. Does not change product code.
+---
+
+# BPMN Process Check
+
+## Overview
+
+A list of steps shows the happy path. The gaps live in the branches: the user closed the window, came back on another day, opened the app on another device. A diagram in which every branch must end in a named end event forces you to finish each branch. Checking every step against production code then shows where production ends worse than the diagram says.
+
+**Core principle:** every scenario runs from a start event to a named end event, and a line of production code proves the status of every step, not the spec, the backlog or memory. A branch that ends worse in production than the goal is a gap, and it goes into the backlog, onto the board and onto the diagram at the same time.
+
+Files of this skill:
+- `template/bpmn-template.html` — the page: diagrams drawn in SVG from data, a scenario picker that highlights the path, a table of scenarios and their end events. No dependencies.
+- `scripts/check-bpmn.js` — the check: structure, scenarios, highlight, layout, phone width and dark theme. Needs Node.js and Playwright.
+
+## Quick prompt (if you only paste one thing)
+
+> Map this process in BPMN 2.0 and check it against production. First find out what runs in production: version, commit, feature flags and who has them. One lane per way of entry; every branch ends in its own named end event; every gateway is a question with labelled exits. Give each task a status from production code (file:line): live, wip, todo or gap. Ask each node the eight gap questions: time window, single entry point, platform, event detection, exhausted limit, interruption, flag and audience, missing entry. Do not change product code. Report new gaps, gaps already in the backlog and places where the diagram is out of date as three separate lists, plus what you did not check. Wait for my yes before you write to the backlog and the board.
+
+## When to use
+
+Use it for:
+- "draw a flowchart / BPMN of the process", "a target diagram to check scenarios against";
+- "check the scenarios and their end events", "find gaps / dead ends in the flow";
+- "check the diagram against production", "are there gaps in production that the backlog does not cover";
+- after a release or a flag change, if the process already has a diagram (Step 3).
+
+Do not use it for:
+- a linear process with no branches: a numbered list is enough;
+- reviewing a spec before coding or accepting finished work: those are different checks;
+- a story map, a funnel or a service architecture: those are other kinds of diagrams.
+
+Inputs:
+1. The source of the process: what the user says, the spec, the backlog, the board.
+2. Production code, read only. **First find out what runs in production:** version, commit, flag state. A flag's default in code is not its state in production. Check the project's agent instructions (`CLAUDE.md`, `AGENTS.md`), the deploy config and the release log.
+3. The project's backlog and story map or board, to tell a new gap from one already recorded.
+
+Two modes. **Build:** Step 1, then Steps 2 and 4. **Check an existing diagram:** Steps 3, 2 and 4. Both end with the report (Step 5).
+
+## Five hard rules
+
+1. **Every scenario runs from a start event to an end event.** Name the end event as a state of the world ("Reachable: bot", "Evening reminder lost"), not as an action. A bad outcome is an end event too: draw it, do not hide it.
+2. **A line of production code (file:line) proves a step's status,** not the spec, the backlog, the changelog or memory. No line, no status: write "not checked".
+3. **A gap is three records at once:** a backlog entry, a card on the board, and a node with status `gap` and the card number on the diagram. Do not put a gap on the diagram without a card.
+4. **Do not change product code.** The result is the diagram, the backlog, the board and the report.
+5. **The script does not replace your eyes, and your eyes do not replace the script.** In the original case, a visual review of the screenshots missed six overlapping labels; the script found them. The script cannot see a branch that is wrong in meaning.
+
+## Notation: the minimum of BPMN 2.0 for a product flow
+
+| Element | Drawn as | Rule |
+|---|---|---|
+| Start event | thin circle | One per lane. The label says what happened: "Opened the link", "Timer 19:00, plan not done" |
+| End event | thick circle | Each branch has its own. The label is the final state. Do not merge two different outcomes into one event |
+| Task | rectangle | One step by the system or the user. One exit. A branch goes only through a gateway |
+| XOR gateway | diamond with "×" | The condition is a question ("Bot can write?"). At least two exits, each labelled ("yes" / "no" or a value). A gateway with one exit, or with "yes / no" on one arrow, is not a gateway: remove it or split the branches |
+| Lane | horizontal band | By way of entry (mobile app, bot link, website) **or** by participant (user, server). Do not mix the two on one diagram |
+
+When you need more:
+- **Timer:** time starts the process, not a person. Use a start event labelled "Timer …". A wait in the middle ("after 7 days") is its own task "Wait 7 days", and the next visit is a new scenario.
+- **Error on a step** (send failed, payment declined): a gateway right after the task, "Delivered?". Draw a BPMN boundary event only if your tool supports it; the meaning is the same.
+- **Parallel gateway "+":** only if two actions really happen at once and both are required. If you send "to the bot and by email", first ask whether that is the goal or a duplicate.
+- **Hand-off to another process:** an end event "… → next-visit process" and a separate diagram that starts there. One diagram answers one question; more than about 25 nodes per lane means split it.
+
+Do not:
+- draw an arrow "back" instead of an end event: a retry is a new visit on another diagram;
+- leave a task without a status, or a gateway whose check is not in production without a status (Step 1);
+- name an end event "End", "Exit" or "Done": that is not a state;
+- write labels longer than the box: a task up to 3 lines of 16 characters, a gateway question up to 2 lines of 10 characters, a branch label up to 12 characters. Put long explanations in the caption under the diagram.
+
+## Step 1: Build the diagram
+
+Start from `template/bpmn-template.html`. Copy it into your project (for example `docs/<process>-bpmn.html`) and change only the header and the model. One page, diagrams drawn in SVG from data, no dependencies. The styling is neutral; to restyle it, change the colour variables in `:root`.
+
+**Data model:**
+
+```
+D  = { <diagram>: { title, note, caption, lanes:[…], rowsBy:[rows in each lane], cols,
+                    n:[[id, type, lane, column, row, 'label', status], …],
+                    e:[[from, to, 'branch label'], …] } }
+SC = [ { d:<diagram>, id, t:'name', do:'what the user does',
+         end:'end event label', p:[node ids in order], c:'card' } ]
+```
+
+**Node statuses:**
+
+| Status | Looks like | Means |
+|---|---|---|
+| `live` | solid border | works in production for the whole audience; you have file:line |
+| `wip` | blue border | in progress: on a branch, or behind a flag that not everyone has |
+| `todo` | grey dashed | in the backlog, not in the code |
+| `gap` | red dashed | **gap: in production this branch ends worse than the goal**; the label carries the card number |
+
+A card number is 1–5 capital Latin letters, an optional hyphen and digits: `C-12`, `T42`, `PROJ-123`. The script looks for that pattern in the label of every `gap` node and in the `c` field of every scenario that goes through one.
+
+**Order:**
+1. List the ways of entry and the participants: they become lanes. Ask yourself which entry nobody named. (In the original case, entry through the bot from an ad link had no lane.)
+2. For each lane, walk from the start: step, question, branches. Finish each branch with an end event before you move on.
+3. At every step, ask the interruption questions from the lens in Step 2. That is how branches the spec does not mention appear.
+4. Write the scenarios: each path from a start to an end event is one entry in `SC`. Every edge must be in at least one scenario.
+5. Set the statuses from the code (Step 2). A gateway needs a status if the check itself is not in production.
+6. **A scenario's readiness is the furthest status on its path:** `live < wip < todo < gap`. One step in the backlog makes the whole scenario "backlog"; one gap makes it "gap → card". The page computes this; do not write it by hand.
+7. Header: a heading that states the conclusion, the production version, the date of the check, the commit, the flags, the source, a link to the backlog. Put the same in `<meta name="bpmn:verified" content="version · date · commit">`.
+8. Run Step 4.
+
+## Step 2: Check the process against the code (the main part)
+
+Goal: for every node and every branch, know what production does, and find the branches that end worse in production than on the diagram.
+
+### 2.1 Pin production
+
+Version, commit, flags and their audience. Write them into your working notes. A check against a development branch is not a check.
+
+### 2.2 Node table
+
+One row for each task and each gateway:
+
+| Node | What the diagram claims | Where in the code (file:line) | Full condition for the step | Status |
+|---|---|---|---|---|
+
+"Full condition" means every condition under which the step happens: flag, platform, day, counters, where it is called from. Read the whole function and every caller, on the server **and** on the client. In the original case, the server half of a step was shared, but the client half ran only on iPhone.
+
+### 2.3 The lens: eight classes of gaps
+
+Ask every node all eight questions. The answer is a line of code or "does not apply, because …".
+
+| # | Class | Question | Where to look in the code | Example from the case |
+|---|---|---|---|---|
+| 1 | Time window | Does the step show only "today" or on the day of the event? What happens tomorrow? | date comparisons, "today", TTL | Onboarding steps showed only if the first answer was today; a user who came back the next day got none |
+| 2 | Single entry point | Does only one button lead to the step? What if nobody presses it? | every place the step opens from | A step opened only from "Next" on the lesson summary; a user who swiped the app away never saw it |
+| 3 | Platform, device | Is it the same on iPhone, Android, desktop, in-app browser and website? | platform checks on the client | The second offer to add a home screen icon showed only on iPhone |
+| 4 | Event detection | How does the system learn that this happened? At once, or from a side effect? | where the flag is written; whether the event is listened to | A blocked bot was detected only when a send failed; that evening's reminder was lost |
+| 5 | Exhausted limit | What happens after N refusals or N views? "Never again" is a dead end | counters, `>=`, "do not show" | After two refusals the bot was never offered again |
+| 6 | Interruption | Closed it, left halfway, came back another day, changed device, blocked, cleared data | where "reached this step" is stored: server or client | Closed the app on the lesson summary; dropped the lesson and came back later |
+| 7 | Flag and audience | Who has the step on in production? What do the others see? What about users who passed this point before the release? | flags, audiences, "covered since" dates | The diagram said "behind a flag", but the flag was already on for everyone |
+| 8 | Missing entry | Is there a way into the process that is not among the lanes? | links, ads, deep links, entry points | Entry through the bot from a `?start=` link had no lane |
+
+Keep the lens at 10 questions or fewer: a new finding refines an existing class.
+
+### 2.4 Walk every scenario
+
+Follow the nodes of the path in order. At every gateway, find the condition in the code and make sure both branches exist and lead where the diagram says. If the scenario matches, its statuses are confirmed. If not, it is one of three cases:
+
+| What you found | What to do |
+|---|---|
+| Production does more than the diagram, or does it differently | The diagram is out of date: fix the status, the label, the branch (Step 3) |
+| In production the branch ends worse than the goal, and the backlog does not have it | **New gap:** a backlog entry (gap · where in the code · what the user is left with now · what to do · card), a card on the board, and on the diagram a `gap` node with the card number, its own end event and a scenario with `c` |
+| The same, but a card already exists | A `gap` or `todo` node that points to the existing card; do not open a new one |
+
+Before you record a gap, check that it really is not in the backlog (search by words and look at neighbouring cards) and that it really is in production, not only on a branch.
+
+### 2.5 Record
+
+Write to your backlog and your story map or board in the project's own formats, with the date, the production version and the commit. In the backlog, add a separate "already covered" paragraph, so the next check does not reopen the same questions. Write to the backlog and the board only after the user says yes, unless they asked for it up front.
+
+## Step 3: Keep it fresh
+
+A diagram goes stale within a day. In the original case, one day after a release some steps were still marked "rolling out", a reminder email was marked "behind a flag", and a whole second diagram was marked "backlog", although all of it already ran in production.
+
+- Check the statuses **after every release and every flag change** that touches the process, and before any decision based on the diagram.
+- Keep the production version, date and commit in the header and in `meta bpmn:verified`. With `--prod <version>` the script fails if the version does not match.
+- A freshness check is Step 2 again for the changed files (`git diff <commit from the header>..<production> --stat`), not a new number in the header.
+- Update everything that repeats the diagram (backlog, board, shared page) in the same pass.
+
+## Step 4: Mechanical checks
+
+```bash
+npm i -D playwright && npx playwright install chromium     # once, if Playwright is not installed
+node scripts/check-bpmn.js <page.html> --out <screenshot folder> --prod <production version>
+```
+
+The script does not change the page. Exit code 0 means no errors, 1 means errors, 2 means the page does not follow the contract or did not open.
+
+| What it checks | Error code |
+|---|---|
+| From every node there is a way to an end event; no dead ends | `dead-end`, `no-way-to-end` |
+| No unreachable nodes; nothing enters a start event, nothing leaves an end event | `unreachable`, `start-in`, `end-out` |
+| An XOR has at least two exits, each labelled, labels differ; a task has one exit | `xor-one-exit`, `xor-no-label`, `xor-same-label`, `task-branch` |
+| Every task has a status; every gap has a card number; every scenario through a gap has a card | `no-status`, `gap-card`, `sc-gap-card` |
+| A scenario runs from a start to an end event along existing edges; its `end` matches the event label | `sc-start`, `sc-end`, `sc-edge`, `sc-end-name` |
+| Every node is in a scenario; a branch without a scenario is a warning | `uncovered-node`, `uncovered-edge` |
+| Picking a scenario highlights as many nodes as the path has and one edge fewer; a second click clears it | `ui-highlight`, `ui-toggle` |
+| Readiness in the table equals the furthest status on the path | `ui-readiness` |
+| Labels do not overlap each other, another node or a lane header; text stays inside its box; no node sits on another branch's line | `text-overlap`, `text-on-shape`, `text-on-lane-head`, `text-out`, `node-on-edge` |
+| No JS errors; no horizontal page scroll at 390 px; the dark theme is dark, contrast ≥ 4.5 | `js-error`, `scroll-390`, `dark-theme`, `dark-contrast` |
+| The production version in the header matches `--prod` | `stale` |
+
+After the script, **open every screenshot and look at it**: can you read each label, is it clear where each arrow goes, have lines merged, is the diagram right in meaning.
+
+`--allow <code>:<id>,…` accepts a known deviation: it is printed on its own "accepted" line and goes into the report. Do not hide an error: fix it or name it.
+
+## Step 5: Report
+
+Short, in the user's language, without function names in the main text (those go into the backlog).
+
+```
+Checked: <process>, production <version> (<date>, flags: …). Scenarios <N>: live <a>, in progress <b>, backlog <c>, gap <d>.
+
+Gaps in production that the backlog does not have:
+| # | What happens to the user | What they are left with now | What to do |
+(most serious first; each with its class from the lens)
+
+Already in the backlog: <gap → card>, …
+
+Where the diagram is behind production: <what it said → what is true>
+
+What I did not check: <and why: needs a phone, production data, a third-party service>
+
+Needed from you: <write to the backlog and the board? open questions for each gap>
+```
+
+Keep the first three lists apart: "new gap", "already in the backlog" and "diagram out of date" need different actions. The "did not check" list is required. After the user says yes: backlog, board, diagram, Step 4 again; in the reply, say what went where.
+
+## Self-check before you hand over
+
+- [ ] Production version, commit and flags are in the header and in `meta bpmn:verified`.
+- [ ] Every task and every gateway has a line of code or "not checked".
+- [ ] All eight lens questions were asked of every node.
+- [ ] Every gap has a backlog entry, a card on the board, a `gap` node with the card and a scenario.
+- [ ] The Step 4 script reports 0 errors; accepted deviations are named in the report.
+- [ ] The screenshots of every diagram and of the phone in dark theme were looked at.
+- [ ] The backlog, the board and any shared page state the same number of scenarios and the same version as the diagram.
+- [ ] Product code is unchanged.
+
+## The case behind this skill
+
+The onboarding contact flow of a language-learning app: how a new learner ends up reachable by push, email or a bot. A BPMN map of 3 diagrams, checked branch by branch against production code, found 4 dead ends that were not in the backlog: a step reachable only through one button, a re-offer shown only on iPhone, a step shown only on the same day, and a blocked bot detected only when a send failed. The map went stale within a day of the release. Then the script found 12 layout and notation errors that a visual review of the screenshots had missed: a gateway with one exit, an unlabelled gateway exit, labels under neighbouring boxes and on lane headers. The lesson: run the script from the first version of a diagram, not after.
+
+## Common mistakes
+
+| Mistake | Rule that fixes it |
+|---|---|
+| Text spills out of boxes and onto neighbours | Label length limits; the script checks the geometry |
+| An end event sits on another branch's line | Each end event gets its own row; `node-on-edge` |
+| Scenario readiness comes out wrong | A gateway whose check is not in production gets a status; the page computes readiness |
+| Statuses set from the spec or the changelog | A status comes only from a line of production code |
+| No way to mark "works worse than planned" | The fourth status `gap`, always with a card |
+| A diagram without a production version | Version, date and commit in the header; `--prod` |
+| A visual review as the only check | The script and your eyes, both |
+| An arrow back to an earlier step | A retry is a new visit: end the branch, start a new scenario |
