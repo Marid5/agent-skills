@@ -53,8 +53,8 @@ Two modes. **Build:** Step 1, then Steps 2 and 4. **Check an existing diagram:**
 |---|---|---|
 | Start event | thin circle | One per lane. The label says what happened: "Opened the link", "Timer 19:00, plan not done" |
 | End event | thick circle | Each branch has its own. The label is the final state: the value of every dimension in `dims` (Step 1), including one this lane never asked about. Do not merge two different outcomes into one event |
-| Task | rectangle | One step by the system or the user. One arrow out; a branch goes only through a gateway. One arrow does not mean one outcome: if the user chooses on this step ("Later", "Not now", closing it) or the step can fail, a gateway with the outcomes from the code comes right after the task. Draw the same step the same way in every lane |
-| XOR gateway | diamond with "×" | The condition is a question ("Bot can write?"). At least two exits, each labelled ("yes" / "no" or a value). A gateway with one exit, or with "yes / no" on one arrow, is not a gateway: remove it or split the branches. One gateway asks one question about one dimension: "Icon and push?" hides the outcome "icon yes, push no", so use two gateways in a row |
+| Task | rectangle | One step by the system or the user. One arrow out; a branch goes only through a gateway. One arrow does not mean one outcome: if the user chooses on this step ("Later", "Not now", closing it) or the step can fail, a gateway with the outcomes from the code comes right after the task. Draw the same step the same way in every lane. If the step is a screen, call it what the screen says: "Screen 'Today's plan is done'", not "Lesson summary" and not a step code from the spec |
+| XOR gateway | diamond with "×" | The condition is a question ("Bot can write?"). At least two exits, each labelled ("yes" / "no" or a value). A gateway with one exit, or with "yes / no" on one arrow, is not a gateway: remove it or split the branches. One gateway asks one question about one dimension: "Icon and push?" hides the outcome "icon yes, push no", so use two gateways in a row. **When a person chooses, the question names their action and the button on the screen:** "Pressed 'Next'?", not "Closed on the summary?". When the system checks, it names a state: "Bot connected?" |
 | Lane | horizontal band | By way of entry (mobile app, bot link, website) **or** by participant (user, server). Do not mix the two on one diagram |
 
 When you need more:
@@ -68,7 +68,7 @@ Do not:
 - draw an arrow "back" instead of an end event: a retry is a new visit on another diagram;
 - leave a task without a status, or a gateway whose check is not in production without a status (Step 1);
 - name an end event "End", "Exit" or "Done": that is not a state;
-- write labels longer than the box: a task up to 3 lines of 16 characters, a gateway question up to 2 lines of 10 characters, a branch label up to 12 characters. Put long explanations in the caption under the diagram.
+- write labels longer than the box: a task up to 3 lines of 16 characters, a gateway question up to 2 lines of 13 characters (if the button does not fit, shorten it and put the full text in the caption), a branch label up to 12 characters. Put long explanations in the caption under the diagram.
 
 ## Step 1: Build the diagram
 
@@ -100,7 +100,7 @@ A card number is 1–5 capital Latin letters, an optional hyphen and digits: `C-
 
 **Order:**
 1. List the ways of entry and the participants: they become lanes. Ask yourself which entry nobody named. (In the original case, entry through the bot from an ad link had no lane.) At the same time write down the dimensions of the outcome as `dims`: what the process changes for the user and what the next process will read. Test for independence: can one be "yes" while the other is "no"? Then they are two dimensions.
-2. For each lane, walk from the start: step, question, branches. Where the user chooses, take the outcomes from the code: as many branches as there are buttons and ways to close the step. Finish each branch with an end event before you move on.
+2. For each lane, walk from the start: step, question, branches. Where the user chooses, take the outcomes from the code: as many branches as there are buttons and ways to close the step. Take the texts of screens and buttons from the code too (the translation files), word for word; if a button depends on the platform or the state, say so in the caption. Finish each branch with an end event before you move on.
 3. At every step, ask the interruption questions from the lens in Step 2. That is how branches the spec does not mention appear.
 4. Write the scenarios: each path from a start to an end event is one entry in `SC`. Every edge must be in at least one scenario.
 5. Set the statuses from the code (Step 2). A gateway needs a status if the check itself is not in production.
@@ -232,6 +232,7 @@ Keep the first three lists apart: "new gap", "already in the backlog" and "diagr
 - [ ] Production version, commit and flags are in the header and in `meta bpmn:verified`.
 - [ ] Every task and every gateway has a line of code or "not checked".
 - [ ] The outcomes of every task are listed from the code; more than one outcome means a gateway after the task.
+- [ ] The questions make sense to someone who does not know the project: a person's choice is named by the button on the screen, a system check by a state; there are no step codes from the spec on the diagram (the mapping is in the caption).
 - [ ] The dimensions of the outcome are in `dims`; every end event names all of them; its label answers the first gateway of the next diagram.
 - [ ] All eight lens questions were asked of every node.
 - [ ] Every gap has a backlog entry, a card on the board, a `gap` node with the card and a scenario.
@@ -262,4 +263,5 @@ Why everything missed it: the check ran in one direction, from each node to a li
 | An arrow back to an earlier step | A retry is a new visit: end the branch, start a new scenario |
 | A step with a "Later" button has one arrow out | List the outcomes from the code; a gateway after the task; `twin-no-gateway` |
 | The end event names one state out of two | Declare `dims` before you draw; `end-dims` |
+| A question the reader cannot match to a screen ("Closed on the summary?", "Agreed?") | Name the button ("Pressed 'Next'?") or the state ("Bot connected?"). In the original case the rewrite also exposed an error: "Agreed?" had merged two different buttons |
 | A gateway asks two things at once ("Icon and push?") | One gateway, one question about one dimension |
